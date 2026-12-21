@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>W12 | Options cycle reconciliation</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#f5f5ee;color:#163831;font:16px/1.5 system-ui;max-width:960px;padding:28px 5% 48px;box-sizing:content-box}
+header,.top{display:flex;justify-content:space-between;align-items:center;gap:10px}header{border-bottom:1px solid #bacac3;padding-bottom:15px;font:700 12px monospace;letter-spacing:1px}
+h1{font:normal clamp(34px,5vw,54px)/1.1 Georgia;margin:28px 0 10px;letter-spacing:-1px}p{margin:8px 0 20px}nav,.key{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+button{font:inherit;font-weight:600;color:inherit;background:transparent;border:1px solid #9bafa4;padding:12px 4px;border-radius:8px;cursor:pointer}button:hover{background:#dcebe2}button[aria-pressed=true]{background:#163831;color:white}button:focus-visible{outline:3px solid #bb5500;outline-offset:2px}
+section{background:white;border-radius:16px;padding:clamp(16px,3vw,32px);margin:15px 0 25px;border:1px solid #d8dfd8}h2{font-size:21px;margin:0}strong{background:#fff1cd;color:#754600;padding:4px 12px;border-radius:20px;font-size:14px;white-space:nowrap}strong.pass{background:#d4f4e6;color:#105c42}
+#units{display:flex;gap:4px;margin:22px 0 12px}i{height:38px;flex:1;border-radius:3px;background:#12806a}.unknown{background:repeating-linear-gradient(130deg,#ffe4a5 0 4px,#d58d19 4px 6px)}.short{background:#bc4135}
+.key{font-size:14px}.key b{font-size:28px;display:block;line-height:1.2}.key div:nth-child(2){color:#895300}.key div:last-child,.absent{color:#a9342d}
+#why{border-top:1px solid #dce3dc;margin:20px 0 0;padding-top:15px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;margin:10px 0}td,th{padding:12px 8px;text-align:left;border-bottom:1px solid #cad5cd}thead{font-size:13px;color:#445e55}td:last-child{width:49%;font-size:15px}footer,small{font-size:14px;color:#465e56}footer{margin-top:22px}
+@media(max-width:620px){body{padding-top:18px}button,.key,header{font-size:12px}.top h2{font-size:17px}#units{gap:2px}tr{display:grid;grid-template-columns:1fr 1fr 1.3fr 1.3fr}td,th{padding:8px 2px;border:0}td:last-child{grid-column:1/-1;width:auto;padding:0 0 10px}thead th:last-child{display:none}tr{border-bottom:1px solid #cad5cd}strong{font-size:12px;padding:4px 8px}}
+</style>
+<header><span>W12 / OPTIONS CYCLE</span><span>OFFLINE EXAMPLE</span></header>
+<main><h1>Can we close the week?</h1>
+<p>Start with 22 expected collateral units. Select a stage to see how each correction changes the decision.</p>
+<nav aria-label="Review stage"><button>1. Original</button><button>2. Confirm B</button><button>3. Correct C</button></nav>
+<noscript>Enable JavaScript to step through this local example.</noscript>
+<div aria-live="polite">
+<section><div class="top"><h2 id="gap"></h2><strong id="status"></strong></div>
+<div id="units" aria-hidden="true"></div>
+<div class="key"><div><b></b>Observed</div><div><b></b>Undocumented</div><div><b></b>Measured shortfall</div></div>
+<p id="why"></p></section>
+<h2>Evidence by group</h2>
+<table><thead><tr><th>Group</th><th>Due</th><th>Received</th><th>Premium</th><th>Review</th></tr></thead><tbody></tbody></table></div>
+<small>Due and received are collateral units. Premiums are separate credits. This check only verifies that a premium entry exists.</small>
+</main>
+<footer>Hypothetical example for one asset and expiry. This does not describe a production defect and has no connection to Spout’s systems. All records are fictional.</footer>
+<script>
+const one=s=>document.querySelector(s), buttons=[...document.querySelectorAll('button')];
+function show(stage){
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===stage));
+ const receipts={'W12-A':10,'W11-B':8,'W12-C':3}, premiums={'W12-A':0,'W12-B':7};
+ if(stage>=1) receipts['W12-B']=8;
+ if(stage===2){receipts['W12-C']=4; premiums['W12-C']=2}
+ let observed=0,missing=0,short=0,needsPremium=false;
+ one('tbody').replaceChildren();
+ for(const [group,due] of Object.entries({A:10,B:8,C:4})){
+  const key='W12-'+group, got=receipts[key], premium=premiums[key];
+  if(got===undefined) missing+=due;
+  else {observed+=got;short+=due-got}
+  if(premium===undefined) needsPremium=true;
+  const note=group==='A'?'Zero is recorded. The receipt matches.':group==='B'?
+    (stage?'W12 receipt confirmed for all eight units.':'The eight-unit receipt belongs to W11. Request W12 evidence.'):
+    (stage===2?'Corrected receipt and premium recorded.':'One unit short. Request the premium record too.');
+  const row=one('tbody').insertRow();
+  const head=document.createElement('th');head.scope='row';head.textContent=group;row.append(head);
+  for(const value of [due,got,premium,note]){
+    const cell=row.insertCell();cell.textContent=value??'Absent';if(value===undefined)cell.className='absent';
+  }
+ }
+ const gap=missing+short,hold=gap>0||needsPremium;
+ one('#gap').textContent=gap===0?'All 22 units accounted for':gap+' unit'+(gap===1?'':'s')+' apart';
+ one('#status').textContent=hold?'Hold':'Checks pass';
+ one('#status').classList.toggle('pass',!hold);
+ one('#units').replaceChildren();
+ [observed,missing,short].forEach((n,i)=>{
+  document.querySelectorAll('.key b')[i].textContent=n;
+  for(let k=0;k<n;k++){const unit=document.createElement('i');unit.className=['','unknown','short'][i];one('#units').append(unit)}
+ });
+ one('#why').textContent=[
+ 'Receipts cover 13 of 22 units. Eight lack evidence for this week. Only one unit is short on a receipt we can check.',
+ 'B’s receipt brings the total to 21. Keep the review open because C shows three of four units and lacks a premium entry.',
+ 'C’s corrected receipt shows four units and its premium entry shows two credits. All three receipts match and each group has a premium record.'
+ ][stage];
+}
+buttons.forEach((button,index)=>button.onclick=()=>show(index));show(0);
+</script></html>
