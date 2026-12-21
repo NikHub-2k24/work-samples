@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>One unit apart | Rialto quote study</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f6f5f0;color:#17283b;margin:0;font:16px/1.55 system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:32px 24px}
+header,.bar,.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+header,small{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.08em}
+header{padding-bottom:16px;border-bottom:1px solid #b9c5cd}
+header span{background:#e0e8fc;color:#23498a;border-radius:5px;padding:4px 9px}
+h1{font-size:clamp(32px,5vw,50px);letter-spacing:-.05em;line-height:1.09;margin:28px 0 12px}
+p{margin:0;color:#46566a}
+.bar{margin:24px 0 14px}
+nav{display:flex;border-radius:10px;padding:4px;background:#e2e6ec}
+button{font:600 14px system-ui;background:transparent;color:#34465c;cursor:pointer;border:0;border-radius:7px;padding:10px 13px}
+button[aria-pressed=true]{background:#1e395c;color:white}
+button:focus-visible,summary:focus-visible{outline:3px solid #b95217;outline-offset:3px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+article{background:white;border:1px solid #ccd4df;border-radius:16px;padding:20px}
+h2{font-size:19px;margin:0}
+.tag{font-weight:650;background:#fce7d7;color:#8f3912;padding:4px 10px;border-radius:20px;font-size:13px}
+#b .tag{background:#d5f3e7;color:#125444}
+dl{margin:0}dt{font-size:14px;color:#48596d;margin-top:14px}dd{font:600 clamp(21px,3vw,30px)/1.3 ui-monospace,monospace;letter-spacing:-.045em;margin:2px 0}
+dt:last-of-type{border-top:1px solid #e1e6ed;padding-top:12px}
+mark{color:#8f3912;background:#ffebd9;border-radius:3px}
+#b mark{color:#125444;background:#dcf6eb}
+aside{background:#162f50;color:#fff;margin:16px 0;padding:20px;border-radius:14px}
+aside p{color:#e1ebf7;margin-top:6px}
+summary{cursor:pointer;font-weight:650;padding:10px 0}
+details p{margin:8px 0}
+footer{margin-top:20px;border-top:1px solid #ccd4df;padding-top:15px;font-size:13px;color:#47576a}
+@media(max-width:620px){main{padding:18px 14px}.grid{grid-template-columns:1fr;gap:9px}article{padding:14px}dt{margin:0}dl{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px;margin-top:10px}dd{text-align:right;font-size:clamp(16px,5vw,22px)}dt:last-of-type{border:0;padding:0}nav{width:100%}button{flex:auto;padding:9px 5px;font-size:13px}.bar{margin:16px 0 10px}h1{margin-top:20px}aside{padding:14px}}
+</style>
+</head>
+<body>
+<main>
+<header>RIALTO / QUOTE STUDY <span>SIMULATED</span></header>
+<h1>One unit apart</h1>
+<p>Both quotes exchange 3 LOT for BY. Which minimum reaches <strong>12.500000 BY</strong>? Switch views to see what rounding hides.</p>
+<div class="bar"><small>OUTPUT PRECISION</small>
+<nav aria-label="Display units">
+<button id="rounded">2 decimals</button><button id="exact">6 decimals</button><button id="raw">Base units</button>
+</nav></div>
+<div aria-live="polite" aria-atomic="true">
+<div class="grid">
+<article id="a"><div class="row"><h2>Quote A</h2><span class="tag"></span></div><dl><dt>Expected</dt><dd></dd><dt>Minimum</dt><dd></dd></dl></article>
+<article id="b"><div class="row"><h2>Quote B</h2><span class="tag"></span></div><dl><dt>Expected</dt><dd></dd><dt>Minimum</dt><dd></dd></dl></article>
+</div>
+<aside><h2 id="result"></h2><p id="explain"></p></aside>
+</div>
+<details><summary>How the comparison works</summary>
+<p>LOT has zero decimals. BY has six, so 1 BY equals 1,000,000 base units. The illustrative threshold is 12,500,000 base units. The comparison always uses integers, even when the display rounds to two decimals.</p>
+<p>The response field <code>buy_amount</code> gives the expected amount before slippage. <code>min_buy_amount</code> is the minimum if fulfilled. Neither quote guarantees completion. Both use the same fictional token pair, network and input.</p></details>
+<footer>Independent offline example using fictional data. No live quotes, transactions or production issue are implied.</footer>
+</main>
+<script>
+const quotes = [
+  {id:"a", sell_token:"LOT", buy_token:"BY", sell_amount:"3", buy_amount:"12600000", min_buy_amount:"12499999"},
+  {id:"b", sell_token:"LOT", buy_token:"BY", sell_amount:"3", buy_amount:"12580000", min_buy_amount:"12500000"}
+];
+const threshold = 12500000n;
+const byId = id => document.getElementById(id);
+function display(value,mode,highlight) {
+  if(mode==="raw") return value.toString()+" units";
+  const rounded = mode==="rounded";
+  const n = rounded ? (value+5000n)/10000n : value;
+  const scale = rounded ? 100n : 1000000n;
+  const digits = String(n%scale).padStart(rounded ? 2 : 6,"0");
+  return String(n/scale)+"."+(highlight && !rounded ? "<mark>"+digits+"</mark>" : digits)+" BY";
+}
+function render(mode) {
+  for(const btn of document.querySelectorAll("button")) btn.setAttribute("aria-pressed",String(btn.id===mode));
+  for(const q of quotes) {
+    const card=byId(q.id);
+    const minimum=BigInt(q.min_buy_amount);
+    const fields=card.querySelectorAll("dd");
+    fields[0].innerHTML=display(BigInt(q.buy_amount),mode,false);
+    fields[1].innerHTML=display(minimum,mode,true);
+    card.querySelector(".tag").textContent=minimum>=threshold?"Meets target":"Below target";
+  }
+  const gap=BigInt(quotes[1].min_buy_amount)-BigInt(quotes[0].min_buy_amount);
+  byId("result").textContent=mode==="rounded"?"Both show 12.50 BY. Only B qualifies.":"A leads on expected output. B has the higher minimum.";
+  byId("explain").textContent=mode==="rounded"?"The badges use the original amounts. Select 6 decimals to reveal the difference.":mode==="exact"?"A falls "+display(gap,mode,false)+" short. B meets the target exactly.":"Subtract 12,499,999 from 12,500,000. The difference is "+gap+" base unit of BY.";
+}
+for(const btn of document.querySelectorAll("button")) btn.onclick=()=>render(btn.id);
+render("rounded");
+</script>
+</body>
+</html>
