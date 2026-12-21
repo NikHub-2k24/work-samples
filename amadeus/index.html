@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>Two heights, two questions | Amadeus SDK example</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f5ee;color:#163734;font:17px/1.5 system-ui,sans-serif}
+main{width:min(810px,92%);margin:5vh auto}
+header,nav,article{display:flex;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;color:#22625b;font:bold 12px monospace;letter-spacing:.1em;border-bottom:1px solid #becbc1;padding-bottom:16px}
+h1{font-size:clamp(32px,6vw,58px);line-height:1.06;letter-spacing:-.05em;margin:28px 0 14px}
+p{margin:10px 0 20px}
+button{background:white;border:1px solid #abbdb4;color:#173f39;font:600 15px system-ui;cursor:pointer;padding:12px 16px;border-radius:26px}
+button[aria-pressed=true]{background:#174a44;color:white}
+button:focus-visible{outline:3px solid #cc6200;outline-offset:2px}
+article{margin-top:20px}
+section{flex:1 1 270px;background:white;padding:20px;border:1px solid #d5ded4;border-radius:16px}
+h2{font-size:19px;margin:0 0 16px}
+.row{display:flex;justify-content:space-between;gap:6px;font:14px/2 monospace}
+.metrics{display:flex;gap:8px;margin-top:16px}
+.metrics div{flex:1;background:#e5f2eb;padding:10px;border-radius:9px;font-size:14px}
+.metrics div+div{background:#fff1d4}
+strong{display:block;font:600 34px/1.2 monospace}
+aside{background:#123f3d;color:white;padding:20px;border-radius:16px;margin:12px 0 22px}
+summary{font-weight:650;cursor:pointer}
+footer,details{font-size:15px;color:#385451}
+footer{margin-top:18px}
+</style>
+<main>
+<header><span>AMADEUS / SDK EXAMPLE</span><span>OFFLINE · MOCK DATA</span></header>
+<h1>Can a peer with zero gap still be behind?</h1>
+<p>Compare two readings taken at the same instant on one fictional network. Switch cases to see which numbers change.</p>
+<nav aria-label="Choose a snapshot">
+<button aria-pressed="true">B trails A</button>
+<button aria-pressed="false">Swap readings</button>
+<button aria-pressed="false">Tie both peers</button>
+</nav>
+<div aria-live="polite" aria-atomic="true"><article></article><aside></aside></div>
+<details><summary>How the two gaps work</summary>
+<p><b>Own gap</b> = height minus rooted_height for that peer. Zero means the two reported values match.</p>
+<p><b>Behind leader</b> = the highest height in this pair minus that peer's height. The leader is only a local reference.</p>
+<p>The example uses the inner stats fields from <code>sdk.chain.getStats()</code>. It never calls an endpoint.</p></details>
+<footer>One snapshot cannot establish elapsed time, network health or whether either peer is still advancing.</footer>
+</main>
+<script>
+const a = { height: 8400125, rooted_height: 8400119 };
+const b = { height: 8400122, rooted_height: 8400122 };
+const cases = [[a,b],[b,a],[b,b]];
+const buttons = document.querySelectorAll("button");
+function show(i) {
+  const pair = cases[i];
+  const best = Math.max(...pair.map(r => r.height));
+  const gaps = pair.map(r => [best - r.height, r.height - r.rooted_height]);
+  buttons.forEach((button,j) => button.setAttribute("aria-pressed",String(i===j)));
+  document.querySelector("article").innerHTML = pair.map((r,j) =>
+    '<section><h2>Peer '+ "AB"[j] +'</h2>'+
+    '<div class="row">height<b>'+r.height.toLocaleString("en-US")+'</b></div>'+
+    '<div class="row">rooted_height<b>'+r.rooted_height.toLocaleString("en-US")+'</b></div>'+
+    '<div class="metrics"><div>Own gap<strong>'+gaps[j][1]+'</strong></div>'+
+    '<div>Behind leader<strong>'+gaps[j][0]+'</strong></div></div></section>'
+  ).join("");
+  document.querySelector("aside").textContent = [
+    "Yes. B reports matching heights, yet A is three heights ahead. A leads even with an own gap of six.",
+    "Now A trails by three. Swapping the readings moves the result with the data, regardless of peer order.",
+    "Both peers report matching heights and neither trails. They could still be stuck at the same height."
+  ][i];
+}
+buttons.forEach((button,i) => button.onclick = () => show(i));
+show(0);
+</script>
+</html>
