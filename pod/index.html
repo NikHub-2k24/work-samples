@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>Partial fill | Order history</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f4ef;color:#152d34;font:16px/1.5 system-ui,sans-serif}
+main{max-width:790px;margin:auto;padding:5vh 18px}header,nav,.line{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+header,small{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.06em}header{border-bottom:1px solid #c9d3cf;padding-bottom:14px;color:#365957}
+h1{font-size:clamp(32px,6vw,50px);letter-spacing:-.055em;margin:26px 0 10px;line-height:1.08}p{margin:8px 0 20px}h2{font-size:20px;margin:0}
+section,article{border-radius:20px;padding:24px;background:white;border:1px solid #d6deda;margin:14px 0}
+section{background:#12333b;color:#fff;border:none}section small{color:#a0ebd3}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}
+.stats div{background:#ffffff10;border-radius:10px;padding:12px}.stats b{display:block;font:600 32px/1.3 ui-monospace,monospace}
+nav{justify-content:flex-start}button{background:#fff;border:1px solid #aabcba;border-radius:9px;color:#12333b;font:600 14px system-ui;min-height:46px;padding:10px 15px;cursor:pointer}
+button:first-child{background:#a0ebd3;border-color:transparent}button:disabled{opacity:.62;cursor:default}button:focus-visible{outline:3px solid #e49a4b;outline-offset:3px}
+#msg{margin:14px 0 0;color:#d9eae8}footer{font-size:14px;color:#4c6469}table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}td,th{text-align:left;padding:9px 3px;border-bottom:1px solid #e5ebe8}th{color:#536967;font-size:13px}
+#strip{display:flex;gap:4px;margin:20px 0}i{flex:1;border-radius:5px;height:38px;background:#a0ebd3}i:nth-child(n+5){background:#8eb9ff}.closed i:nth-child(n+5){background:repeating-linear-gradient(135deg,#ffce90 0 6px,#e8ad67 6px 9px)}
+.conflict{color:#9e380e;font-weight:700}.posted{color:#006345;font-weight:700}
+@media(max-width:520px){main{padding:22px 12px}section,article{padding:15px}.stats div{padding:9px 6px;font-size:13px}.stats b{font-size:25px}button{padding:9px 11px}header,small{font-size:11px}table{font-size:14px}nav{gap:7px}}
+</style></head><body><main><header><span>ORDER HISTORY</span><span>● SIMULATION</span></header>
+<h1>What survives a cancel?</h1>
+<p>Four of ten units have filled. Cancel the remaining six, then reload to check what the screen remembers.</p>
+<section><div class="line"><small>ORDER 01 · 10 UNITS</small><strong id="state"></strong></div>
+<div id="strip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div class="stats"><div>Filled<b>4</b></div><div>Open<b id="open"></b></div><div>Canceled<b id="canceled"></b></div></div>
+<nav><button id="cancel">Cancel 6 open units</button><button id="reload">Reload page</button><button id="reset">Reset</button></nav>
+<p id="msg" role="status"></p></section>
+<article><h2>Check the history</h2>
+<table><thead><tr><th>Stage</th><th>Filled</th><th>Open</th><th>Canceled</th></tr></thead><tbody>
+<tr><td>Partial fill</td><td>4</td><td>6</td><td>0</td></tr>
+<tr><td>After cancel</td><td>4</td><td>0</td><td>6</td></tr>
+<tr><td>After reload*</td><td>4</td><td>0</td><td>6</td></tr></tbody></table>
+<p>*Expected after cancel with browser storage enabled. Reset restores the partial fill.</p></article>
+<footer>Fictional UI test. Only the cancellation flag is saved in this browser. No order is submitted.</footer></main>
+<script>
+const el=id=>document.getElementById(id), key='work-samples.pod.demo.01'+(location.hash==='#check'?'.test':'');
+let closedFlag=false, saved=true;
+try{closedFlag=localStorage.getItem(key)==='closed'}catch{saved=false}
+function draw(){
+ el('open').textContent=closedFlag?'0':'6';
+ el('canceled').textContent=closedFlag?'6':'0';
+ el('cancel').disabled=closedFlag;
+ el('strip').className=closedFlag?'closed':'';
+ el('state').textContent=closedFlag?'Remainder canceled':'Partially filled';
+ el('msg').textContent=(closedFlag?'Four fills remain. Nothing is open.':'Four fills are complete. Six units can still be canceled.')+(saved?'':' Storage unavailable. Changes may be lost on reload.');
+}
+function change(value){
+ closedFlag=value;
+ try{if(value)localStorage.setItem(key,'closed');else localStorage.removeItem(key);saved=true}catch{saved=false}
+ draw()
+}
+el('cancel').onclick=()=>change(true);
+el('reset').onclick=()=>change(false);
+el('reload').onclick=()=>location.reload();
+draw();
+if(location.hash==='#check'){
+ const check=v=>{if(el('open').textContent!==(v?'0':'6')||el('canceled').textContent!==(v?'6':'0')||el('cancel').disabled!==v||document.documentElement.scrollWidth>innerWidth)throw Error('Unexpected state')};
+ if(saved&&sessionStorage.getItem(key)==='testing'){
+  check(true);sessionStorage.removeItem(key);el('reset').click();check(false);document.title='PASS reload '+innerWidth
+ }else{
+  el('reset').click();check(false);el('cancel').click();check(true);
+  if(saved){sessionStorage.setItem(key,'testing');el('reload').click()}
+  else{el('reset').click();check(false);document.title='PASS memory '+innerWidth}
+ }
+}
+</script></body></html>
