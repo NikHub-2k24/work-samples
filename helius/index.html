@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Two signatures, one slot | Parsed Streams replay</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f2ed;color:#182628;font:16px/1.5 system-ui,sans-serif}main{max-width:880px;margin:auto;padding:36px 20px}
+header,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header,small,code,.tag{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.04em}
+header{border-bottom:1px solid #c3cdc8;padding-bottom:14px;color:#365854}
+h1{font-size:clamp(32px,5vw,50px);letter-spacing:-.055em;line-height:1.07;margin:26px 0 10px}p{margin:8px 0 18px}
+section,article{border-radius:18px;padding:22px;background:white;border:1px solid #d6dcd7}
+section{background:#112b30;color:white;border:none}section small{color:#8de4ce}
+button,select{font:600 14px system-ui;min-height:44px;border:1px solid #809794;border-radius:9px;padding:9px 14px;background:#fff;color:#182628;cursor:pointer}
+button:disabled{opacity:.55;cursor:default}button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #e88233;outline-offset:3px}
+#next{background:#9af1d1;border:0}#trace{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin:16px 0}
+#trace div{display:grid;text-align:center;padding:10px 0;border-radius:9px;background:#234449;font-size:13px}
+#trace b{font:700 24px monospace}#trace .current{background:#ffcc83;color:#222}#trace .later{background:transparent;border:1px dashed #578080;color:#b4c9c9}
+#why{min-height:48px}nav{justify-content:flex-start}#step{margin-left:auto}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+article:last-child{background:#e0f6ed;border-color:#a9d6c4}h2{font-size:18px;margin:0}article p{font-size:14px;margin:6px 0}strong{font-size:22px}
+.rows{display:flex;gap:7px;min-height:54px;margin:14px 0}.rows span{display:grid;min-width:48px;padding:4px 8px;border:1px solid #b7cbc4;background:#ffffffb0;border-radius:8px;text-align:center;font:bold 20px monospace}
+label{display:flex;gap:9px;align-items:center;font-weight:600;font-size:14px}
+details{margin-top:18px;padding-top:16px;border-top:1px solid #c3cdc8;font-size:14px;overflow-wrap:anywhere}summary{font-weight:650;cursor:pointer}
+@media(max-width:640px){main{padding:20px 12px}.grid{grid-template-columns:1fr}section,article{padding:14px}#trace{gap:3px}#trace div{font-size:11px}#trace b{font-size:20px}button,select{padding:8px}#step{margin:0}#why{min-height:72px}nav{gap:6px}header{font-size:10px}}
+</style></head>
+<body><main>
+<header><span>PARSED STREAMS / CLIENT REPLAY</span><span>● OFFLINE FIXTURE</span></header>
+<h1>Two signatures, one slot</h1>
+<p>A reached the screen before disconnect. B shares slot 10. Can the app recover B without showing A twice?</p>
+<section aria-label="Event timeline">
+<div class="line"><small>ARRIVALS · FILL = BACKFILL</small><select aria-label="Delivery order" id="mode"><option value="live">Live first</option><option value="fill">Backfill first</option></select></div>
+<div id="trace"></div>
+<p id="why" role="status"></p>
+<nav aria-label="Playback"><button id="reset">Restart</button><button id="next">Next event</button><button id="end">Finish</button><small id="step"></small></nav>
+</section>
+<div class="grid">
+<article><div class="line"><h2>Slot cutoff</h2><strong id="n1"></strong></div><p>Skip backfill at or below slot 10. Ignore repeats after that.</p><div class="rows" id="bad"></div><b id="left"></b></article>
+<article><div class="line"><h2>Signature check</h2><strong id="n2"></strong></div><p>Include slot 10. Keep the first copy of each transaction signature.</p><div class="rows" id="good"></div><b id="right"></b></article>
+</div>
+<label>Display rows by <select id="sort"><option value="arrival">Arrival</option><option value="slot">Slot</option></select></label>
+<p id="order"></p>
+<details><summary>How this maps to the Helius SDK</summary>
+<p>Parsed Streams uses at-most-once delivery. The SDK reconnects and resubscribes. The server does not replay the gap. Here, <code>onReconnect</code> reports <code>lastSlot = 10</code> and the app supplies a fictional RPC backfill that deliberately includes 10. Without a cursor the app would need a separate starting point.</p>
+<p>Letters stand for <code>value.transaction.signature</code>. Each tile shows a signature and its slot. Both panels suppress repeated signatures so that only the backfill cutoff differs. One row per transaction, one memory-only session. This example cannot guarantee complete history or handle reorganizations.</p>
+<p>Independent teaching example using synthetic data. No provider connection or claim about production behavior. Reference: Helius SDK README, Parsed Streams, github.com/helius-labs/helius-sdk</p></details>
+</main><script>
+const by=id=>document.getElementById(id);
+const slots={A:10,B:10,C:11,D:12};
+let count=5;
+function render(){
+ const live=['C','D'],fill=['A','B','C'];
+ const first=by('mode').value==='live';
+ const events=[['A','Live'],...(first?[...live.map(x=>[x,'Live']),...fill.map(x=>[x,'Fill'])]:[...fill.map(x=>[x,'Fill']),...live.map(x=>[x,'Live'])])];
+ const cut=new Set(),all=new Set();
+ let message='';
+ events.slice(0,count).forEach(([id,source],i)=>{
+  const repeat=all.has(id);
+  if(source==='Live'||slots[id]>10)cut.add(id);
+  all.add(id);
+  message=i===0?'A arrived. The connection drops with lastSlot = 10. The next live rows come after reconnect.':id==='B'?'B is new. The cutoff rejects slot 10, but the signature check keeps B.':repeat?id+' has already arrived. Neither display adds a second row.':id+' is new at slot '+slots[id]+'. Both displays add it.';
+ });
+ by('trace').innerHTML=events.map(([id,source],i)=>'<div class="'+(i>=count?'later':i===count-1?'current':'')+'">'+source+'<b>'+id+'</b>'+slots[id]+'</div>').join('');
+ by('why').textContent=message;
+ by('step').textContent=count+' / 6';
+ by('next').disabled=by('end').disabled=count===6;
+ const sorted=by('sort').value==='slot';
+ function rows(set,id,num){
+  const ids=[...set];
+  if(sorted)ids.sort((a,b)=>slots[a]-slots[b]);
+  by(id).innerHTML=ids.map(x=>'<span>'+x+'<small>'+slots[x]+'</small></span>').join('');
+  by(num).textContent=set.size+' / 4';
+ }
+ rows(cut,'bad','n1');rows(all,'good','n2');
+ by('left').textContent=all.has('B')?'B lost at the cutoff':'Waiting for B';
+ by('right').textContent=all.size===4?'All four retained':all.has('B')?'A and B retained':'Waiting for B';
+ by('order').textContent=sorted?'Sorting changes the view only. Ties keep arrival order. Slot alone cannot establish order within a slot.':first?'Live rows C and D beat the backfill. Watch B land last among the unique rows.':'Backfill brings B before C and D. Switch to Live first to see the same four rows arrive out of order.';
+}
+by('reset').onclick=()=>{count=1;render()};
+by('next').onclick=()=>{count=Math.min(6,count+1);render()};
+by('end').onclick=()=>{count=6;render()};
+by('mode').onchange=()=>{count=6;render()};
+by('sort').onchange=render;
+render();
+if(location.hash==='#check'){
+ const rows=id=>Array.from(by(id).children,n=>n.firstChild.data).join('');
+ const check=(a,b)=>{if(rows('bad')!==a||rows('good')!==b||document.documentElement.scrollWidth>innerWidth)throw Error('Unexpected view')};
+ const choose=(id,v)=>{by(id).value=v;by(id).dispatchEvent(new Event('change'))};
+ check('ACD','ACDB');by('next').click();check('ACD','ACDB');
+ choose('sort','slot');check('ACD','ABCD');
+ choose('sort','arrival');by('reset').click();check('A','A');
+ by('next').click();check('AC','AC');by('end').click();check('ACD','ACDB');
+ choose('mode','fill');check('ACD','ABCD');by('reset').click();by('next').click();check('A','A');
+ by('next').click();check('A','AB');by('end').click();check('ACD','ABCD');
+ choose('mode','live');check('ACD','ACDB');
+ document.title='PASS width '+innerWidth;
+}
+</script></body></html>
